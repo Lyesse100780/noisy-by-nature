@@ -3,6 +3,7 @@
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import Link from "next/link";
 import SiteNav from "@/components/SiteNav";
+import { BUSBOARD_OPTIONS, busboardAvailable, busboardMinHp, busboardPrice, normalizeBusboards, type BusboardCounts, type BusboardSlots } from "@/lib/bespoke-busboards";
 
 type Format = "3U" | "6U" | "7U" | "9U";
 type Tolex = "coral-dust" | "sagebloom" | "ash-trail" | "oxblood-mesa" | "frontier-green" | "burnt-leather" | "deep-black";
@@ -73,7 +74,6 @@ const heightOptions: Array<{ id: CaseHeight; label: string; detail: string }> = 
   { id: "classic", label: "Height classic", detail: "9cm / 3.5in" },
 ];
 
-const clampBusboards = (value: number) => Math.max(0, Math.min(4, value));
 
 const calculatePrice = ({
   format,
@@ -96,7 +96,7 @@ const calculatePrice = ({
   feet: boolean;
   lid: boolean;
   powerSupply: boolean;
-  busboards: number;
+  busboards: BusboardCounts;
 }) => {
   const rowBase = format === "3U" ? (hp < 84 ? 80 + hp : 100 + hp) : hp > 80 ? 80 + hp * 0.9 : 50 + hp * 0.8;
   const rowMultiplier = format === "9U" ? 2.5 : rows3U;
@@ -108,7 +108,7 @@ const calculatePrice = ({
 
   const oneUPrice = has1U ? (large ? 50 : 30) : 0;
   const lidPrice = lid ? (large ? 160 : 120) : 0;
-  const optionPrice = lidPrice + (vesa ? 20 : 0) + (feet ? 20 : 0) + (powerSupply ? 50 : 0) + busboards * 45;
+  const optionPrice = lidPrice + (vesa ? 20 : 0) + (feet ? 20 : 0) + (powerSupply ? 50 : 0) + busboardPrice(busboards);
 
   return Math.round(rowsPrice + rows3U * railsPerRow + oneUPrice + optionPrice);
 };
@@ -125,7 +125,7 @@ export default function BespokePage() {
   const [vesa, setVesa] = useState(false);
   const [feet, setFeet] = useState(false);
   const [powerSupply, setPowerSupply] = useState(false);
-  const [busboards, setBusboards] = useState(0);
+  const [busboards, setBusboards] = useState<BusboardCounts>({ 14: 0, 20: 0 });
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
   const [submitStatus, setSubmitStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
@@ -138,9 +138,23 @@ export default function BespokePage() {
   const hardwareColor = "#c59a55";
   const compactOnly = hp <= 72;
   const hpProgress = ((hp - 40) / (126 - 40)) * 100;
-  const powerAvailable = (format === "6U" || format === "7U" || format === "9U") && hp >= 72;
+  const powerAvailable = busboardAvailable(format, hp, 14);
   const activePowerSupply = powerAvailable && powerSupply;
-  const activeBusboards = activePowerSupply ? busboards : 0;
+  const activeBusboards = useMemo(() => activePowerSupply
+    ? normalizeBusboards(format, hp, busboards)
+    : { 14: 0, 20: 0 }, [activePowerSupply, format, hp, busboards]);
+  const activeBusboardSlots: BusboardSlots[] = [
+    ...Array<BusboardSlots>(activeBusboards[14]).fill(14),
+    ...Array<BusboardSlots>(activeBusboards[20]).fill(20),
+  ];
+  const changeBusboards = (slots: BusboardSlots, value: number) => {
+    if (!activePowerSupply || !busboardAvailable(format, hp, slots)) return;
+    setBusboards((current) => {
+      const next = normalizeBusboards(format, hp, current);
+      const other = slots === 14 ? 20 : 14;
+      return { ...next, [slots]: Math.max(0, Math.min(4 - next[other], value)) };
+    });
+  };
 
   const estimatedPrice = useMemo(
     () =>
@@ -174,6 +188,8 @@ export default function BespokePage() {
     const stepped = Math.round(value / 2) * 2;
     const nextHp = Math.max(40, Math.min(126, stepped));
     setHp(nextHp);
+    setBusboards((current) => normalizeBusboards(format, nextHp, current));
+    if (!busboardAvailable(format, nextHp, 14)) setPowerSupply(false);
 
     if (nextHp > 72) {
       setVesa(false);
@@ -183,6 +199,8 @@ export default function BespokePage() {
 
   const handleFormatChange = (nextFormat: Format) => {
     setFormat(nextFormat);
+    setBusboards((current) => normalizeBusboards(nextFormat, hp, current));
+    if (!busboardAvailable(nextFormat, hp, 14)) setPowerSupply(false);
     if (nextFormat === "3U") {
       setRows3U(1);
       setHas1U(false);
@@ -232,7 +250,9 @@ export default function BespokePage() {
             vesa: compactOnly && vesa,
             feet: compactOnly && feet,
             powerSupply: activePowerSupply,
-            busboards: activeBusboards,
+            busboards: activeBusboardSlots.length,
+            busboards14: activeBusboards[14],
+            busboards20: activeBusboards[20],
           },
         }),
       });
@@ -306,7 +326,7 @@ export default function BespokePage() {
 
               <div className="mt-5">
                 <div className="mb-2 flex items-end justify-between gap-4">
-                  <label className="[font-family:var(--font-inter)] text-[0.62rem] font-medium uppercase tracking-[0.24em] text-[#d5a06a]/76">
+                  <label htmlFor="case-width" className="[font-family:var(--font-inter)] text-[0.62rem] font-medium uppercase tracking-[0.24em] text-[#d5a06a]/76">
                     Width
                   </label>
                   <span className="text-sm text-[#e6d9c5]/76">{hp}hp</span>
@@ -319,6 +339,7 @@ export default function BespokePage() {
                     {hp}hp
                   </span>
                   <input
+                    id="case-width"
                     type="range"
                     min={40}
                     max={126}
@@ -467,44 +488,10 @@ export default function BespokePage() {
                   label="Meanwell RT-65B power supply"
                   checked={activePowerSupply}
                   onChange={setPowerSupply}
-                  hint={powerAvailable ? "+EUR 50" : "available for 6U, 7U and 9U cases from 72hp"}
+                  hint={powerAvailable ? "+EUR 50" : `available from ${busboardMinHp(format, 14)}hp for ${format} cases`}
                   disabled={!powerAvailable}
                 />
-                <div
-                  className={`flex items-center justify-between border px-3 py-3 transition ${
-                    activePowerSupply
-                      ? "border-[#8f5c32]/18 bg-[#120c08]/20"
-                      : "border-[#8f5c32]/10 bg-[#120c08]/12 opacity-46"
-                  }`}
-                >
-                  <div>
-                    <p className="[font-family:var(--font-inter)] text-[0.68rem] font-medium uppercase tracking-[0.2em] text-[#e6d9c5]/78">
-                      Bus board (20 slots)
-                    </p>
-                    <p className="mt-1 text-xs text-[#8a7965]">
-                      {activePowerSupply ? "+EUR 45 each" : "available with 6U / 7U / 9U power supply from 72hp"}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      disabled={!activePowerSupply}
-                      onClick={() => setBusboards((value) => clampBusboards(value - 1))}
-                      className="h-9 w-9 border border-[#8f5c32]/24 text-[#d5a06a]/78 transition hover:border-[#d5a06a]/52 hover:text-[#efd1a2] disabled:cursor-not-allowed disabled:hover:border-[#8f5c32]/24 disabled:hover:text-[#d5a06a]/78"
-                    >
-                      -
-                    </button>
-                    <span className="w-6 text-center text-sm text-[#e6d9c5]/78">{activeBusboards}</span>
-                    <button
-                      type="button"
-                      disabled={!activePowerSupply}
-                      onClick={() => setBusboards((value) => clampBusboards(value + 1))}
-                      className="h-9 w-9 border border-[#8f5c32]/24 text-[#d5a06a]/78 transition hover:border-[#d5a06a]/52 hover:text-[#efd1a2] disabled:cursor-not-allowed disabled:hover:border-[#8f5c32]/24 disabled:hover:text-[#d5a06a]/78"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
+                <BusboardControls format={format} hp={hp} powered={activePowerSupply} counts={activeBusboards} onChange={changeBusboards} />
               </div>
             </ConfigSection>
 
@@ -521,7 +508,7 @@ export default function BespokePage() {
                   <SummaryItem label="1U row" value={has1U ? "Yes" : "No"} />
                   <SummaryItem label="Lid" value={lid ? "Yes" : "No"} />
                   <SummaryItem label="Power" value={activePowerSupply ? "Meanwell RT-65B" : "No"} />
-                  <SummaryItem label="Bus board" value={activeBusboards ? `${activeBusboards} x 20 slots` : "No"} />
+                  <SummaryItem label="Bus boards" value={BUSBOARD_OPTIONS.filter(({ slots }) => activeBusboards[slots] > 0).map(({ slots }) => `${activeBusboards[slots]} x ${slots} slots`).join(" + ") || "No"} />
                   <SummaryItem label="VESA 75 mount" value={compactOnly && vesa ? "Yes" : "No"} />
                   <SummaryItem label="Retractable feet" value={compactOnly && feet ? "Yes" : "No"} />
                 </dl>
@@ -593,6 +580,8 @@ export default function BespokePage() {
                         powerAvailable={powerAvailable}
                         activePowerSupply={activePowerSupply}
                         activeBusboards={activeBusboards}
+                        format={format}
+                        hp={hp}
                         onClose={() => setPreviewPicker(null)}
                         onSelectTolex={(nextTolex) => {
                           setTolex(nextTolex);
@@ -605,7 +594,7 @@ export default function BespokePage() {
                         onTogglePower={() => {
                           if (powerAvailable) setPowerSupply((current) => !current);
                         }}
-                        onChangeBusboards={(nextBusboards) => setBusboards(clampBusboards(nextBusboards))}
+                        onChangeBusboards={changeBusboards}
                       />
                     ) : null}
                     <div
@@ -613,7 +602,7 @@ export default function BespokePage() {
                       style={{ background: `radial-gradient(circle at 50% 42%, ${selectedTolex.accent}55, transparent 64%)` }}
                     />
                     <div
-                      key={`${tolex}-${rails}-${format}-${has1U}-${activePowerSupply}-${activeBusboards}-${lid}`}
+                      key={`${tolex}-${rails}-${format}-${has1U}-${activePowerSupply}-${activeBusboards[14]}-${activeBusboards[20]}-${lid}`}
                       className="bespoke-case-shell relative overflow-hidden border transition-colors duration-500"
                       style={{
                         aspectRatio: previewAspectRatio,
@@ -672,8 +661,8 @@ export default function BespokePage() {
                         <div className="relative z-[1] flex h-full flex-col">
                           {compactOnly && vesa ? <VesaMountPattern hardwareColor={hardwareColor} /> : null}
                           {activePowerSupply ? <PowerSupplyBlock rows={previewBands.length} /> : null}
-                          {activePowerSupply && activeBusboards > 0 ? (
-                            <PowerCableHarness rows={previewBands.length} busboards={activeBusboards} />
+                          {activePowerSupply && activeBusboardSlots.length > 0 ? (
+                            <PowerCableHarness rows={previewBands.length} busboards={activeBusboardSlots.length} />
                           ) : null}
                           {previewBands.map((band, index) => {
                             const isOneU = band === "1U";
@@ -687,8 +676,8 @@ export default function BespokePage() {
                                 className="relative min-h-0 overflow-visible bg-[#080706]/92 shadow-[inset_0_0_18px_rgba(0,0,0,0.68)]"
                                 style={{ flex: isOneU ? "4.35 1 0" : "13 1 0" }}
                               >
-                                {!isOneU && activeBusboards >= busboardIndex ? (
-                                  <BusBoardBlock bandIndex={index} />
+                                {!isOneU && activeBusboardSlots.length >= busboardIndex ? (
+                                  <BusBoardBlock bandIndex={index} slots={activeBusboardSlots[busboardIndex - 1]} />
                                 ) : null}
                                 {isFirstBand ? (
                                   <RailBar color={selectedRails.color} position="top" variant="single" onClick={() => openPreviewPicker("rails")} />
@@ -764,6 +753,8 @@ function PreviewPicker({
   powerAvailable,
   activePowerSupply,
   activeBusboards,
+  format,
+  hp,
   onClose,
   onSelectTolex,
   onSelectRails,
@@ -775,12 +766,14 @@ function PreviewPicker({
   rails: Rails;
   powerAvailable: boolean;
   activePowerSupply: boolean;
-  activeBusboards: number;
+  activeBusboards: BusboardCounts;
+  format: Format;
+  hp: number;
   onClose: () => void;
   onSelectTolex: (tolex: Tolex) => void;
   onSelectRails: (rails: Rails) => void;
   onTogglePower: () => void;
-  onChangeBusboards: (busboards: number) => void;
+  onChangeBusboards: (slots: BusboardSlots, count: number) => void;
 }) {
   return (
     <div className="absolute left-1/2 top-3 z-50 w-[min(22rem,92vw)] -translate-x-1/2 border border-[#8f5c32]/34 bg-[#120c08]/96 p-3 shadow-[0_18px_50px_rgba(0,0,0,0.54)] backdrop-blur-md">
@@ -857,7 +850,7 @@ function PreviewPicker({
                 Meanwell RT-65B
               </span>
               <span className="mt-1 block text-xs text-[#8a7965]">
-                {powerAvailable ? "+EUR 50" : "Available for 6U / 7U / 9U from 72hp"}
+                {powerAvailable ? "+EUR 50" : `Available from ${busboardMinHp(format, 14)}hp for ${format} cases`}
               </span>
             </span>
             <span className="text-xs uppercase tracking-[0.18em] text-[#d5a06a]/78">
@@ -865,41 +858,38 @@ function PreviewPicker({
             </span>
           </button>
 
-          <div
-            className={`flex items-center justify-between border px-3 py-3 ${
-              activePowerSupply ? "border-[#8f5c32]/20" : "border-[#8f5c32]/10 opacity-45"
-            }`}
-          >
-            <div>
-              <p className="[font-family:var(--font-inter)] text-[0.62rem] font-medium uppercase tracking-[0.18em] text-[#e6d9c5]/78">
-                Bus board
-              </p>
-              <p className="mt-1 text-xs text-[#8a7965]">20 slots / +EUR 45 each</p>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                disabled={!activePowerSupply}
-                onClick={() => onChangeBusboards(activeBusboards - 1)}
-                className="h-8 w-8 border border-[#8f5c32]/24 text-[#d5a06a]/78 disabled:cursor-not-allowed"
-              >
-                -
-              </button>
-              <span className="w-5 text-center text-sm text-[#e6d9c5]/78">{activeBusboards}</span>
-              <button
-                type="button"
-                disabled={!activePowerSupply}
-                onClick={() => onChangeBusboards(activeBusboards + 1)}
-                className="h-8 w-8 border border-[#8f5c32]/24 text-[#d5a06a]/78 disabled:cursor-not-allowed"
-              >
-                +
-              </button>
-            </div>
-          </div>
+          <BusboardControls format={format} hp={hp} powered={activePowerSupply} counts={activeBusboards} onChange={onChangeBusboards} />
         </div>
       )}
     </div>
   );
+}
+
+function BusboardControls({ format, hp, powered, counts, onChange }: {
+  format: Format;
+  hp: number;
+  powered: boolean;
+  counts: BusboardCounts;
+  onChange: (slots: BusboardSlots, count: number) => void;
+}) {
+  const total = counts[14] + counts[20];
+  return <div className="space-y-2.5">
+    {BUSBOARD_OPTIONS.map(({ slots, price }) => {
+      const fits = busboardAvailable(format, hp, slots);
+      const enabled = powered && fits;
+      return <div key={slots} className={`flex flex-wrap items-center justify-between gap-3 border px-3 py-3 transition ${enabled ? "border-[#8f5c32]/18 bg-[#120c08]/20" : "border-[#8f5c32]/10 bg-[#120c08]/12 opacity-60"}`}>
+        <div className="min-w-0 flex-1 basis-36">
+          <p className="[font-family:var(--font-inter)] text-[0.68rem] font-medium uppercase tracking-[0.2em] text-[#e6d9c5]/78">Bus board ({slots} slots)</p>
+          <p className="mt-1 text-xs leading-5 text-[#b8a58d]">+EUR {price} each · {fits ? (powered ? "With power supply" : "Requires power supply") : `Available from ${busboardMinHp(format, slots)}hp for ${format} cases`}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button type="button" aria-label={`Remove ${slots}-slot bus board`} disabled={!enabled || counts[slots] === 0} onClick={() => onChange(slots, counts[slots] - 1)} className="h-9 w-9 border border-[#8f5c32]/24 text-[#d5a06a] transition hover:border-[#d5a06a]/52 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d5a06a] disabled:cursor-not-allowed disabled:opacity-40">−</button>
+          <span aria-live="polite" className="w-5 text-center text-sm text-[#e6d9c5]/78">{counts[slots]}</span>
+          <button type="button" aria-label={`Add ${slots}-slot bus board`} disabled={!enabled || total >= 4} onClick={() => onChange(slots, counts[slots] + 1)} className="h-9 w-9 border border-[#8f5c32]/24 text-[#d5a06a] transition hover:border-[#d5a06a]/52 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d5a06a] disabled:cursor-not-allowed disabled:opacity-40">+</button>
+        </div>
+      </div>;
+    })}
+  </div>;
 }
 
 function ChoiceRow({ label, children }: { label: string; children: ReactNode }) {
@@ -1127,12 +1117,12 @@ function PowerCableHarness({ rows, busboards }: { rows: number; busboards: numbe
   );
 }
 
-function BusBoardBlock({ bandIndex }: { bandIndex: number }) {
+function BusBoardBlock({ bandIndex, slots }: { bandIndex: number; slots: BusboardSlots }) {
   const offset = bandIndex % 2 === 0 ? "left-[24%]" : "left-[34%]";
 
   return (
     <div
-      className={`absolute top-1/2 z-[4] h-4 w-[50%] -translate-y-1/2 overflow-hidden border border-[#2a2a24] bg-[#11130f] shadow-[0_5px_14px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.05)] ${offset}`}
+      className={`absolute top-1/2 z-[4] h-4 ${slots === 14 ? "w-[35%]" : "w-[50%]"} -translate-y-1/2 overflow-hidden border border-[#2a2a24] bg-[#11130f] shadow-[0_5px_14px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.05)] ${offset}`}
     >
       <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(255,255,255,0.04),transparent_18%,rgba(0,0,0,0.25))]" />
       <div className="absolute left-3 right-8 top-1/2 h-[7px] -translate-y-1/2">

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { busboardAvailable } from "@/lib/bespoke-busboards";
 
 type BespokeRequestPayload = {
   email?: string;
@@ -17,6 +18,8 @@ type BespokeRequestPayload = {
     feet?: boolean;
     powerSupply?: boolean;
     busboards?: number;
+    busboards14?: number;
+    busboards20?: number;
   };
 };
 
@@ -45,7 +48,8 @@ const formatEmailText = (payload: BespokeRequestPayload) => {
     `VESA mount: ${booleanLabel(configuration.vesa)}`,
     `Retractable feet: ${booleanLabel(configuration.feet)}`,
     `Meanwell RT-65B power supply: ${booleanLabel(configuration.powerSupply)}`,
-    `Bus boards: ${configuration.busboards ?? "-"}`,
+    `Bus boards (14 slots): ${configuration.busboards14 ?? 0}`,
+    `Bus boards (20 slots): ${configuration.busboards20 ?? configuration.busboards ?? 0}`,
     "",
     "Notes",
     payload.notes?.trim() || "-",
@@ -65,6 +69,16 @@ export async function POST(request: Request) {
 
   if (!payload.email || !payload.email.includes("@") || !payload.estimatedPrice || !payload.configuration) {
     return NextResponse.json({ error: "Missing required fields." }, { status: 400 });
+  }
+
+  const config = payload.configuration;
+  const small = config.busboards14 ?? 0;
+  const large = config.busboards20 ?? config.busboards ?? 0;
+  if (![small, large].every((n) => Number.isInteger(n) && n >= 0 && n <= 4) || small + large > 4 ||
+      ((small > 0 || large > 0) && !config.powerSupply) ||
+      (small > 0 && !busboardAvailable(config.format ?? "", config.hp ?? 0, 14)) ||
+      (large > 0 && !busboardAvailable(config.format ?? "", config.hp ?? 0, 20))) {
+    return NextResponse.json({ error: "Bus boards are not compatible with this configuration." }, { status: 400 });
   }
 
   const subject = `Bespoke case request - ${payload.configuration.hp}hp ${payload.configuration.format}`;
