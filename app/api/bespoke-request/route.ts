@@ -11,6 +11,7 @@ type BespokeRequestPayload = {
     rows3U?: number;
     has1U?: boolean;
     tolex?: string;
+    finishCategory?: string;
     rails?: string;
     caseHeight?: string;
     lid?: boolean;
@@ -41,7 +42,8 @@ const formatEmailText = (payload: BespokeRequestPayload) => {
     `HP: ${configuration.hp || "-"}`,
     `3U rows: ${configuration.rows3U || "-"}`,
     `1U row: ${booleanLabel(configuration.has1U)}`,
-    `Tolex: ${configuration.tolex || "-"}`,
+    `Covering category: ${configuration.finishCategory || "Tolex"}`,
+    `Covering finish: ${configuration.tolex || "-"}`,
     `Rails: ${configuration.rails || "-"}`,
     `Case height: ${configuration.caseHeight || "-"}`,
     `Lid: ${booleanLabel(configuration.lid)}`,

@@ -1,66 +1,18 @@
 "use client";
 
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
-import Link from "next/link";
 import SiteNav from "@/components/SiteNav";
+import FinishSelector from "@/components/FinishSelector";
+import { finishOptions as tolexOptions, finishLabel, finishCategoryLabel, type CaseFinish as Tolex } from "@/lib/bespoke-finishes";
 import { BUSBOARD_OPTIONS, busboardAvailable, busboardMinHp, busboardPrice, normalizeBusboards, type BusboardCounts, type BusboardSlots } from "@/lib/bespoke-busboards";
 
 type Format = "3U" | "6U" | "7U" | "9U";
-type Tolex = "coral-dust" | "sagebloom" | "ash-trail" | "oxblood-mesa" | "frontier-green" | "burnt-leather" | "deep-black";
+
 type Rails = "silver" | "black" | "gold" | "red";
 type CaseHeight = "slim" | "classic";
 
 const formats: Format[] = ["3U", "6U", "7U", "9U"];
 
-const tolexOptions: Array<{
-  id: Tolex;
-  label: string;
-  texture?: string;
-  accent: string;
-}> = [
-  {
-    id: "coral-dust",
-    label: "Coral Dust",
-    texture: "/images/tolex-samples/coral-dust.jpeg",
-    accent: "#c88375",
-  },
-  {
-    id: "sagebloom",
-    label: "Sagebloom",
-    texture: "/images/tolex-samples/sagebloom.jpeg",
-    accent: "#b99468",
-  },
-  {
-    id: "ash-trail",
-    label: "Ash Trail",
-    texture: "/images/tolex-samples/ash-trail.jpeg",
-    accent: "#cfc2aa",
-  },
-  {
-    id: "oxblood-mesa",
-    label: "Oxblood Mesa",
-    texture: "/images/tolex-samples/oxblood-mesa.jpeg",
-    accent: "#6d2526",
-  },
-  {
-    id: "frontier-green",
-    label: "Frontier Green",
-    texture: "/images/tolex-samples/frontier-green.jpeg",
-    accent: "#314a36",
-  },
-  {
-    id: "burnt-leather",
-    label: "Burnt Leather",
-    texture: "/images/tolex-samples/burnt-leather.jpeg",
-    accent: "#8b4b2d",
-  },
-  {
-    id: "deep-black",
-    label: "Back to Black",
-    texture: "/images/tolex-samples/back-to-black.jpeg",
-    accent: "#14110f",
-  },
-];
 
 const railOptions: Array<{ id: Rails; label: string; color: string }> = [
   { id: "silver", label: "Silver", color: "#b8b3aa" },
@@ -243,7 +195,8 @@ export default function BespokePage() {
             hp,
             rows3U,
             has1U,
-            tolex: selectedTolex.label,
+            tolex: finishLabel(selectedTolex),
+            finishCategory: finishCategoryLabel(selectedTolex.category),
             rails: selectedRails.label,
             caseHeight: heightOptions.find((option) => option.id === caseHeight)?.detail,
             lid,
@@ -376,9 +329,11 @@ export default function BespokePage() {
               </div>
             </ConfigSection>
 
-            <ConfigSection title="Tolex">
+            <ConfigSection title="Covering">
               <button
                 type="button"
+                aria-expanded={tolexOpen}
+                aria-controls="case-finish-selector"
                 onClick={() => setTolexOpen((current) => !current)}
                 className="flex w-full items-center justify-between gap-4 border border-[#8f5c32]/18 bg-[#120c08]/20 p-2.5 text-left transition hover:border-[#d5a06a]/46"
               >
@@ -399,7 +354,8 @@ export default function BespokePage() {
                     <span className="[font-family:var(--font-inter)] block text-[0.58rem] font-medium uppercase tracking-[0.22em] text-[#d5a06a]/78">
                       Selected finish
                     </span>
-                    <span className="mt-1 block truncate text-sm text-[#e6d9c5]/76">{selectedTolex.label}</span>
+                    <span className="mt-1 block text-sm text-[#e6d9c5]/90">{finishLabel(selectedTolex)}</span>
+                    <span className="mt-1 block text-xs text-[#b8a58d]">{finishCategoryLabel(selectedTolex.category)}</span>
                   </span>
                 </span>
                 <span className="[font-family:var(--font-inter)] shrink-0 text-[0.56rem] uppercase tracking-[0.2em] text-[#d5a06a]/70">
@@ -408,46 +364,16 @@ export default function BespokePage() {
               </button>
 
               {tolexOpen ? (
-                <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                  {tolexOptions.map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => {
-                        setTolex(option.id);
-                        setTolexOpen(false);
-                      }}
-                      className={`group border p-1.5 text-left transition duration-300 ${
-                        tolex === option.id
-                          ? "border-[#d5a06a]/72 bg-[#d5a06a]/10"
-                          : "border-[#8f5c32]/18 bg-[#120c08]/20 hover:border-[#d5a06a]/46"
-                      }`}
-                    >
-                      <span
-                        className="block aspect-square transition duration-300 group-hover:scale-[1.02]"
-                        style={{
-                          backgroundColor: option.accent,
-                          backgroundImage: option.texture
-                            ? `linear-gradient(135deg,rgba(255,238,207,0.035),rgba(28,18,13,0.08)),linear-gradient(180deg,rgba(26,20,16,0.12),rgba(26,20,16,0.18)),url("${option.texture}")`
-                            : "linear-gradient(135deg,rgba(255,238,207,0.08),transparent 38%,rgba(0,0,0,0.18))",
-                          backgroundPosition: "center",
-                          backgroundRepeat: "no-repeat",
-                          backgroundSize: "cover",
-                        }}
-                      />
-                      <span className="mt-2 block text-[0.54rem] uppercase leading-tight tracking-[0.14em] text-[#e6d9c5]/76">
-                        {option.label}
-                      </span>
-                    </button>
-                  ))}
+                <div id="case-finish-selector" className="mt-4">
+                  <FinishSelector selected={tolex} onSelect={(id) => { setTolex(id); setTolexOpen(false); }} />
                 </div>
               ) : null}
 
               <p className="mt-3 text-sm font-light leading-6 text-[#e6d9c5]/58">
                 For a better sense of how each finish looks on a case, take a look at{" "}
-                <Link href="/shop/cases" className="text-[#d5a06a]/84 underline-offset-4 transition hover:text-[#efd1a2] hover:underline">
-                  the available cases
-                </Link>
+                <a href="https://instagram.com/noisy_by_nature_lab" target="_blank" rel="noopener noreferrer" className="text-[#d5a06a]/84 underline-offset-4 transition hover:text-[#efd1a2] hover:underline">
+                  our Instagram
+                </a>
                 .
               </p>
             </ConfigSection>
@@ -503,7 +429,7 @@ export default function BespokePage() {
                     label="Height"
                     value={heightOptions.find((option) => option.id === caseHeight)?.detail || "-"}
                   />
-                  <SummaryItem label="Tolex" value={selectedTolex.label} />
+                  <SummaryItem label="Covering" value={`${finishCategoryLabel(selectedTolex.category)} / ${finishLabel(selectedTolex)}`} />
                   <SummaryItem label="Rails" value={selectedRails.label} />
                   <SummaryItem label="1U row" value={has1U ? "Yes" : "No"} />
                   <SummaryItem label="Lid" value={lid ? "Yes" : "No"} />
@@ -619,30 +545,30 @@ export default function BespokePage() {
                     >
                       <button
                         type="button"
-                        aria-label="Choose tolex finish"
+                        aria-label="Choose covering finish"
                         onClick={() => openPreviewPicker("tolex")}
                         className="bespoke-preview-hotspot absolute inset-x-0 top-0 z-[34] h-4"
                       />
                       <button
                         type="button"
-                        aria-label="Choose tolex finish"
+                        aria-label="Choose covering finish"
                         onClick={() => openPreviewPicker("tolex")}
                         className="bespoke-preview-hotspot absolute inset-x-0 bottom-0 z-[34] h-4"
                       />
                       <button
                         type="button"
-                        aria-label="Choose tolex finish"
+                        aria-label="Choose covering finish"
                         onClick={() => openPreviewPicker("tolex")}
                         className="bespoke-preview-hotspot absolute inset-y-0 left-0 z-[34] w-4"
                       />
                       <button
                         type="button"
-                        aria-label="Choose tolex finish"
+                        aria-label="Choose covering finish"
                         onClick={() => openPreviewPicker("tolex")}
                         className="bespoke-preview-hotspot absolute inset-y-0 right-0 z-[34] w-4"
                       />
                       <span className="pointer-events-none absolute left-2 top-2 z-[35] border border-[#d5a06a]/22 bg-[#120c08]/58 px-2 py-1 [font-family:var(--font-inter)] text-[0.48rem] font-medium uppercase tracking-[0.18em] text-[#d5a06a]/72 backdrop-blur-sm">
-                        click frame / tolex
+                        click frame / covering
                       </span>
                       <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(255,238,207,0.018),transparent_38%,rgba(0,0,0,0.06)),linear-gradient(180deg,rgba(20,14,10,0.04),rgba(20,14,10,0.1))]" />
                       <div className="bespoke-rack-cavity absolute inset-4 overflow-hidden bg-[#0c0a08]/92">
@@ -779,7 +705,7 @@ function PreviewPicker({
     <div className="absolute left-1/2 top-3 z-50 w-[min(22rem,92vw)] -translate-x-1/2 border border-[#8f5c32]/34 bg-[#120c08]/96 p-3 shadow-[0_18px_50px_rgba(0,0,0,0.54)] backdrop-blur-md">
       <div className="mb-3 flex items-center justify-between gap-4">
         <p className="[font-family:var(--font-inter)] text-[0.56rem] font-medium uppercase tracking-[0.24em] text-[#d5a06a]/78">
-          {type === "tolex" ? "Tolex finish" : type === "rails" ? "Rail finish" : "Power"}
+          {type === "tolex" ? "Covering finish" : type === "rails" ? "Rail finish" : "Power"}
         </p>
         <button
           type="button"
@@ -791,31 +717,8 @@ function PreviewPicker({
       </div>
 
       {type === "tolex" ? (
-        <div className="grid grid-cols-4 gap-2">
-          {tolexOptions.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => onSelectTolex(option.id)}
-              title={option.label}
-              className={`border p-1 transition hover:border-[#d5a06a]/58 ${
-                tolex === option.id ? "border-[#d5a06a]/72 bg-[#d5a06a]/10" : "border-[#8f5c32]/20"
-              }`}
-            >
-              <span
-                className="block aspect-square"
-                style={{
-                  backgroundColor: option.accent,
-                  backgroundImage: option.texture
-                    ? `linear-gradient(135deg,rgba(255,238,207,0.035),rgba(28,18,13,0.08)),linear-gradient(180deg,rgba(26,20,16,0.12),rgba(26,20,16,0.18)),url("${option.texture}")`
-                    : "linear-gradient(135deg,rgba(255,238,207,0.08),transparent 38%,rgba(0,0,0,0.18))",
-                  backgroundPosition: "center",
-                  backgroundRepeat: "no-repeat",
-                  backgroundSize: "cover",
-                }}
-              />
-            </button>
-          ))}
+        <div className="max-h-[55vh] overflow-y-auto overscroll-contain">
+          <FinishSelector selected={tolex} onSelect={onSelectTolex} compact />
         </div>
       ) : type === "rails" ? (
         <div className="grid grid-cols-4 gap-2">

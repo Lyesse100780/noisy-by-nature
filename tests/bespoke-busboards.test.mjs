@@ -59,9 +59,11 @@ test('API rejects incompatible boards before sending and includes both types in 
     assert.equal((await send({format:'6U',hp:104,powerSupply:true,busboards14:4,busboards20:1})).status,400);
     assert.equal(messages.length,0);
     for (const format of ['3U','6U','7U','9U']) {
-      assert.equal((await send({format,hp:104,powerSupply:true,busboards:2,busboards14:1,busboards20:1})).status,200);
+      assert.equal((await send({format,hp:104,powerSupply:true,busboards:2,busboards14:1,busboards20:1,tolex:'Gator Cognac — Gloss',finishCategory:'Faux Skins'})).status,200);
     }
     assert.equal(messages.length,4);
+    assert.match(messages[0].message,/Covering category: Faux Skins/);
+    assert.match(messages[0].message,/Covering finish: Gator Cognac — Gloss/);
     assert.match(messages[0].message,/Bus boards \(14 slots\): 1/);
     assert.match(messages[0].message,/Bus boards \(20 slots\): 1/);
     // Existing payloads used busboards for 20-slot boards only.
