@@ -1,12 +1,21 @@
 import type { ShopProduct } from "@/lib/shop-products";
 
-export type ShippingMethodId = "colissimo" | "mondial-relay";
+export type ShippingMethodId = "colissimo" | "mondial-relay" | "international-tracked";
+
+type StandardShippingZone = "france" | "europe-1" | "europe-2";
+
+export const IMPORT_CHARGES_NOTICE =
+  "Import duties, taxes and carrier clearance fees may apply. These are not included in shipping and are the buyer's responsibility.";
+
+export function canShipToNorthAmerica(products: ShopProduct[]) {
+  return products.length === 1 && products[0].slug === "fad3rs";
+}
 export type ShippingTier = "controller" | "controller-pair" | "small-case" | "large-case";
 
 export type ShippingCountry = {
   code: string;
   label: string;
-  zone: "france" | "europe-1" | "europe-2";
+  zone: StandardShippingZone | "north-america";
 };
 
 export type ShippingOption = {
@@ -33,9 +42,11 @@ export const shippingCountries: ShippingCountry[] = [
   { code: "GR", label: "Greece", zone: "europe-2" },
   { code: "RO", label: "Romania", zone: "europe-2" },
   { code: "GB", label: "United Kingdom", zone: "europe-2" },
+  { code: "US", label: "United States", zone: "north-america" },
+  { code: "CA", label: "Canada", zone: "north-america" },
 ];
 
-const colissimoRates: Record<ShippingTier, Record<ShippingCountry["zone"], number | null>> = {
+const colissimoRates: Record<ShippingTier, Record<StandardShippingZone, number | null>> = {
   controller: { france: 1300, "europe-1": 1600, "europe-2": 2000 },
   "controller-pair": { france: 1400, "europe-1": null, "europe-2": null },
   "small-case": { france: 1500, "europe-1": 2000, "europe-2": 2500 },
@@ -85,6 +96,12 @@ export function getCartShippingTier(products: ShopProduct[]): ShippingTier {
 export function getShippingOptions(countryCode: string, products: ShopProduct[]): ShippingOption[] {
   const country = getShippingCountry(countryCode);
   if (!country || products.length === 0) return [];
+
+  if (country.zone === "north-america") {
+    return canShipToNorthAmerica(products)
+      ? [{ id: "international-tracked", label: "Tracked international shipping", amount: 3500 }]
+      : [];
+  }
 
   const tier = getCartShippingTier(products);
   const colissimoAmount = colissimoRates[tier][country.zone];

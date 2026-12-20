@@ -6,7 +6,7 @@ import { Mail } from "lucide-react";
 import SiteNav from "@/components/SiteNav";
 import { CartItem, getCartItemKey, readCart, removeFromCart, writeCart } from "@/lib/cart";
 import { getShopProduct, getShopProductStockQuantity } from "@/lib/shop-products";
-import { formatAmount, getShippingOptions, shippingCountries, type ShippingMethodId } from "@/lib/shipping";
+import { canShipToNorthAmerica, formatAmount, getShippingCountry, getShippingOptions, shippingCountries, IMPORT_CHARGES_NOTICE, type ShippingMethodId } from "@/lib/shipping";
 
 export default function CartPage() {
   const [items, setItems] = useState<CartItem[]>([]);
@@ -35,6 +35,8 @@ export default function CartPage() {
   const shippableProducts = cartProducts.flatMap(({ item, product }) =>
     Array.from({ length: item.quantity }, () => product),
   );
+  const isNorthAmerica = getShippingCountry(shippingCountry)?.zone === "north-america";
+  const showNorthAmerica = canShipToNorthAmerica(shippableProducts) || isNorthAmerica;
   const shippingOptions = getShippingOptions(shippingCountry, shippableProducts);
   const selectedShipping = shippingOptions.find((option) => option.id === shippingMethod) ?? shippingOptions[0];
   const orderTotal = total + (selectedShipping?.amount ?? 0);
@@ -221,7 +223,7 @@ export default function CartPage() {
                       onChange={(event) => setShippingCountry(event.target.value)}
                       className="mt-2 w-full border border-[#8f5c32]/24 bg-[#0f0a07] px-3 py-2.5 text-sm text-[#e6d9c5] outline-none focus:border-[#d5a06a]/60"
                     >
-                      {shippingCountries.map((country) => (
+                      {shippingCountries.filter((country) => country.zone !== "north-america" || showNorthAmerica).map((country) => (
                         <option key={country.code} value={country.code}>
                           {country.label}
                         </option>
@@ -254,7 +256,14 @@ export default function CartPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs leading-6 text-[#d28b65]">No shipping option is available for this destination.</p>
+                    <p className="text-xs leading-6 text-[#d28b65]">
+                      {isNorthAmerica
+                        ? "Shipping to the US and Canada is available for one FAD3RS per order, without other items."
+                        : "No shipping option is available for this destination."}
+                    </p>
+                  )}
+                  {isNorthAmerica && selectedShipping && (
+                    <p className="text-xs leading-6 text-[#e6d9c5]/86">{IMPORT_CHARGES_NOTICE}</p>
                   )}
                   <Link
                     href="/?contact=1"
@@ -269,7 +278,7 @@ export default function CartPage() {
                   <span>{selectedShipping ? formatAmount(selectedShipping.amount) : "Unavailable"}</span>
                 </div>
                 <div className="mt-3 flex items-center justify-between text-sm font-medium text-[#e6d9c5]/88">
-                  <span>Total</span>
+                  <span>{isNorthAmerica ? "Total before import charges" : "Total"}</span>
                   <span>{formatAmount(orderTotal)}</span>
                 </div>
                 <button

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getShopProduct, getShopProductStockQuantity, type ShopProduct } from "@/lib/shop-products";
-import { getShippingCountry, getShippingOptions, type ShippingMethodId } from "@/lib/shipping";
+import { getShippingCountry, getShippingOptions, IMPORT_CHARGES_NOTICE, type ShippingMethodId } from "@/lib/shipping";
 
 type CheckoutItem = {
   slug: string;
@@ -121,6 +121,9 @@ export async function POST(request: Request) {
       mode: "payment",
       line_items: lineItems,
       allow_promotion_codes: true,
+      ...(country.zone === "north-america"
+        ? { custom_text: { submit: { message: IMPORT_CHARGES_NOTICE } } }
+        : {}),
       billing_address_collection: "auto",
       phone_number_collection: {
         enabled: true,
