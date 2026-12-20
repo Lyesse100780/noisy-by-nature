@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { X } from "lucide-react";
 import Newsletter from "@/components/Newsletter";
 import SiteNav from "@/components/SiteNav";
 import { isSanityConfigured, sanityClient } from "@/lib/sanity/client";
@@ -547,10 +548,12 @@ export default function Home() {
         <div className="fixed inset-0 flex items-center justify-center z-50 px-4 bg-black/70 backdrop-blur-sm animate-[fadeIn_0.3s_ease-out]">
           <div className="bg-[#1A1410] text-[#F5EBDD] rounded-lg p-8 max-w-md w-full shadow-xl relative animate-[scaleIn_0.25s_ease-out]">
             <button
+              type="button"
+              aria-label="Close contact form"
               onClick={() => setShowContact(false)}
               className="absolute top-3 right-3 text-[#E6D9C5]/60 hover:text-noisy-copper transition-colors text-lg"
             >
-              âœ•
+              <X size={20} aria-hidden="true" />
             </button>
             <h2 className="text-2xl font-display mb-4 text-noisy-copper">Contact Me</h2>
             <form
