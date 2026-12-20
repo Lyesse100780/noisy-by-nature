@@ -113,7 +113,7 @@ export default function SiteNav({
     <>
     <header className="relative z-[80] mx-auto w-full max-w-7xl px-6 py-3 md:px-10 lg:px-14 lg:py-5">
       <div className="hidden items-center justify-between gap-6 lg:flex">
-        <nav className="flex items-center gap-4 text-[0.58rem] uppercase tracking-[0.22em] text-[#d6a066]/76 md:gap-7 md:text-[0.62rem]">
+        <nav className="flex items-center gap-6 whitespace-nowrap text-xs uppercase tracking-[0.18em] text-[#d6a066]/86 xl:gap-7">
           <Link href="/" className="transition-colors hover:text-[#d6b071]">
             Home
           </Link>
@@ -125,7 +125,7 @@ export default function SiteNav({
               Controllers
             </Link>
             <div className="nav-dropdown pointer-events-none absolute left-1/2 top-full z-30 mt-3 min-w-28 border border-[#8f5c32]/20 bg-[#120c08]/92 px-4 py-3 text-left opacity-0 shadow-[0_18px_42px_rgba(0,0,0,0.38)] backdrop-blur-md transition-all duration-150 ease-out">
-              <div className="flex flex-col gap-3 text-[0.56rem] tracking-[0.2em] text-[#d9ad75]/76">
+              <div className="flex flex-col gap-3 text-[0.6875rem] tracking-[0.18em] text-[#d9ad75]/86">
                 <Link href="/fad3rs" className="whitespace-nowrap transition-colors hover:text-[#efd1a2]">
                   FAD3RS
                 </Link>
@@ -140,7 +140,7 @@ export default function SiteNav({
               Cases
             </Link>
             <div className="nav-dropdown pointer-events-none absolute left-1/2 top-full z-30 mt-3 min-w-36 border border-[#8f5c32]/20 bg-[#120c08]/92 px-4 py-3 text-left opacity-0 shadow-[0_18px_42px_rgba(0,0,0,0.38)] backdrop-blur-md transition-all duration-150 ease-out">
-              <div className="flex flex-col gap-3 text-[0.56rem] tracking-[0.2em] text-[#d9ad75]/76">
+              <div className="flex flex-col gap-3 text-[0.6875rem] tracking-[0.18em] text-[#d9ad75]/86">
                 <Link href="/shop/cases" className="whitespace-nowrap transition-colors hover:text-[#efd1a2]">
                   In Stock Cases
                 </Link>
@@ -158,7 +158,7 @@ export default function SiteNav({
           </Link>
         </nav>
 
-        <nav className="flex items-center gap-3 whitespace-nowrap text-[0.56rem] uppercase tracking-[0.18em] text-[#d6a066]/76 md:gap-5 md:text-[0.6rem]">
+        <nav className="flex items-center gap-5 whitespace-nowrap text-xs uppercase tracking-[0.16em] text-[#d6a066]/86">
           <Link href="/cart" aria-label="Cart" className="relative transition-colors hover:text-[#d6b071]">
             <ShoppingCart className="h-3.5 w-3.5" strokeWidth={1.65} />
             {cartCount > 0 && (
