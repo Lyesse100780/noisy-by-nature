@@ -39,7 +39,7 @@ export const fad3rsUsbVariants: Fad3rsUsbVariant[] = [
     "USB-A",
     "Classic USB-A cable",
     "USB-A cable",
-    5,
+    6,
     5,
   ),
   createVariant(
@@ -47,7 +47,7 @@ export const fad3rsUsbVariants: Fad3rsUsbVariant[] = [
     "USB-C",
     "USB-C cable for recent Macs/iPad",
     "USB-C cable",
-    3,
+    4,
     3,
   ),
 ];

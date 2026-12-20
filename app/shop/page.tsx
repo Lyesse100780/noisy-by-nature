@@ -83,7 +83,7 @@ export default function Shop() {
                     </p>
                   </div>
                   <div className="mt-6">
-                    <p className="text-sm font-medium text-[#e6d9c5]/84">EUR 179 launch price</p>
+                    <p className="text-sm font-medium text-[#e6d9c5]/84">{controllerProducts[0].price}</p>
                     {controllerProducts[0].available ? (
                       <Link
                         href="/shop/fad3rs"

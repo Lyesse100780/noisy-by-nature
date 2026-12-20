@@ -29,8 +29,8 @@ export const controllerProducts: ShopProduct[] = [
   {
     slug: "fad3rs",
     name: "FAD3RS Black Edition",
-    price: "EUR 179 · Limited First Runs",
-    priceAmount: 17900,
+    price: "EUR 189",
+    priceAmount: 18900,
     currency: "eur",
     available: getFad3rsRemainingStock() > 0,
     stockQuantity: getFad3rsRemainingStock(),
