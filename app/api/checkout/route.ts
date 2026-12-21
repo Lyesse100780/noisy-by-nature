@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getShopProduct, getShopProductStockQuantity, type ShopProduct } from "@/lib/shop-products";
@@ -9,6 +10,17 @@ type CheckoutItem = {
   variantId?: string;
   variantLabel?: string;
 };
+
+// Temporary, invitation-only live checkout. The raw invitation is never stored in Git.
+const paymentCheckSlug = "payment-check";
+const paymentCheckExpires = Date.parse("2026-12-22T21:23:49.930Z");
+const paymentCheckDigest = Buffer.from("8a09f362f26a97b34c2d622fae9e7b8a57f68a0e66f99a220756fed8485fac91", "hex");
+
+function validPaymentCheck(token: unknown) {
+  return typeof token === "string" && /^[A-Za-z0-9_-]{32}$/.test(token) &&
+    Date.now() < paymentCheckExpires &&
+    timingSafeEqual(createHash("sha256").update(token).digest(), paymentCheckDigest);
+}
 
 export async function POST(request: Request) {
   const secretKey = process.env.STRIPE_SECRET_KEY;
@@ -23,6 +35,7 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
       items?: CheckoutItem[];
+      paymentCheckToken?: unknown;
       shipping?: {
         countryCode?: string;
         methodId?: ShippingMethodId;
@@ -30,10 +43,30 @@ export async function POST(request: Request) {
     };
     const rawItems = Array.isArray(body.items) ? body.items : [];
 
+    const isPaymentCheck = rawItems.some((item) => item?.slug === paymentCheckSlug);
+    if (isPaymentCheck && (
+      rawItems.length !== 1 || rawItems[0].quantity !== 1 ||
+      body.shipping?.countryCode !== "FR" || body.shipping?.methodId !== "colissimo" ||
+      !validPaymentCheck(body.paymentCheckToken)
+    )) {
+      return NextResponse.json({ error: "This checkout test link is invalid or has expired." }, { status: 400 });
+    }
+
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
     const shippingProducts: ShopProduct[] = [];
 
-    for (const item of rawItems) {
+    if (isPaymentCheck) {
+      lineItems.push({
+        quantity: 1,
+        price_data: {
+          currency: "eur",
+          unit_amount: 50,
+          product_data: { name: "Noisy payment test (no shipment)", metadata: { slug: paymentCheckSlug } },
+        },
+      });
+    }
+
+    for (const item of isPaymentCheck ? [] : rawItems) {
       const product = getShopProduct(item.slug);
       if (!product || !product.available || product.priceAmount <= 0) continue;
 
@@ -96,7 +129,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Shipping destination is required." }, { status: 400 });
     }
 
-    const shippingOption = getShippingOptions(country.code, shippingProducts).find((option) => option.id === methodId);
+    const shippingOption = isPaymentCheck
+      ? { id: "colissimo", label: "Free (no shipment)", amount: 0 }
+      : getShippingOptions(country.code, shippingProducts).find((option) => option.id === methodId);
 
     if (!shippingOption) {
       return NextResponse.json({ error: "Selected shipping method is not available." }, { status: 400 });
@@ -120,7 +155,7 @@ export async function POST(request: Request) {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items: lineItems,
-      allow_promotion_codes: true,
+      allow_promotion_codes: !isPaymentCheck,
       ...(country.zone === "north-america"
         ? { custom_text: { submit: { message: IMPORT_CHARGES_NOTICE } } }
         : {}),
@@ -133,13 +168,14 @@ export async function POST(request: Request) {
           country.code as Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry,
         ],
       },
-      success_url: `${siteUrl}/succes?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${siteUrl}/cart`,
+      success_url: `${siteUrl}/succes?session_id={CHECKOUT_SESSION_ID}${isPaymentCheck ? "&payment_check=1" : ""}`,
+      // Keep the secret out of Stripe and out of server URLs.
+      cancel_url: `${siteUrl}${isPaymentCheck ? "/payment-check" : "/cart"}`,
       metadata: {
         source: "noisy-by-nature-shop",
         slugs: rawItems.map((item) => item.slug).join(","),
         shippingCountry: country.code,
-        shippingMethod: shippingOption.id,
+        shippingMethod: isPaymentCheck ? "no-shipment" : shippingOption.id,
       },
     });
 

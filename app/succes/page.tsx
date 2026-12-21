@@ -1,17 +1,21 @@
 import Link from "next/link";
 import ClearCartOnSuccess from "@/components/ClearCartOnSuccess";
 
-export default function SuccessPage() {
+export default async function SuccessPage({ searchParams }: {
+  searchParams: Promise<{ payment_check?: string }>;
+}) {
+  const isPaymentCheck = (await searchParams).payment_check === "1";
   return (
     <div className="topographic-surface min-h-screen bg-[#1A1410] text-[#F5EBDD] flex items-center justify-center px-6">
-      <ClearCartOnSuccess />
+      {!isPaymentCheck && <ClearCartOnSuccess />}
       <div className="max-w-xl text-center space-y-4">
         <h1 className="text-3xl font-display text-noisy-copper">
           Payment successful
         </h1>
         <p className="text-sm text-[#E6D9C5]/80 font-body">
-          Thank you for your order. You&apos;ll receive a confirmation email
-          shortly with the details of your purchase.
+          {isPaymentCheck
+            ? "Payment test complete. Nothing will be shipped."
+            : "Thank you for your order. You'll receive a confirmation email shortly with the details of your purchase."}
         </p>
         <Link
           href="/shop"
